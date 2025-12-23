@@ -835,6 +835,18 @@
     70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 0, 0, 0); }
     100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
 }
+.header {
+    display: flex;
+    flex-direction: column; /* Chồng dọc trên điện thoại */
+    align-items: center;
+    gap: 10px;
+    padding: 20px;
+}
+
+/* Ẩn bớt CPU/RAM nếu nó đang báo 0 để đỡ rối */
+.system-stats {
+    display: none; 
+}
   </style>
 </head>
 <body class="light">
