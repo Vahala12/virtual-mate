@@ -1,0 +1,162 @@
+/* =========================================
+   1. CẤU HÌNH CƠ BẢN & XÓA NỀN
+   ========================================= */
+:root, html, body {
+    background: transparent !important;
+    background-color: rgba(0,0,0,0) !important;
+    overflow: hidden; 
+    margin: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* =========================================
+   2. LOGIC TƯƠNG TÁC (QUAN TRỌNG NHẤT)
+   ========================================= */
+body {
+    /* [CỰC KỲ QUAN TRỌNG] 
+       Để là no-drag để chuột có thể CLICK XUYÊN QUA những chỗ trống.
+       Nếu để drag, toàn bộ màn hình sẽ bị chặn click. */
+    -webkit-app-region: no-drag;
+    
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 0; 
+    box-sizing: border-box;
+}
+
+/* Chỉ cho phép kéo ở những chỗ có hình ảnh/nội dung */
+header, .waifu-standee, .waifu-img {
+    -webkit-app-region: drag !important;
+    pointer-events: auto; /* Đảm bảo nhận sự kiện chuột */
+}
+
+/* Các nút bấm thì PHẢI tắt drag mới bấm được */
+button, input, textarea, .icon-btn, .game-btn, .tab-btn, .action-icon, .link-btn, #expand-overlay {
+    -webkit-app-region: no-drag !important;
+    cursor: pointer;
+}
+
+/* =========================================
+   3. CHẾ ĐỘ MINI MODE (BONG BÓNG TRÒN)
+   ========================================= */
+
+/* Ẩn khung chat và hiệu ứng nền khi thu nhỏ */
+body.mini-mode .container,
+body.mini-mode #particles,
+body.mini-mode .hitbox {
+    display: none !important;
+}
+
+/* Biến Waifu thành hình tròn */
+body.mini-mode .waifu-standee {
+    /* Vì cửa sổ Electron đã resize nhỏ lại (200x200), ta chỉ cần căn giữa */
+    position: relative !important;
+    margin: auto;
+    left: auto; top: auto; right: auto; bottom: auto;
+    
+    width: 130px; 
+    height: 130px;
+    
+    border-radius: 50%;
+    border: 4px solid white;
+    background: linear-gradient(135deg, #ff9a9e, #fecfef);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    
+    overflow: hidden;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    
+    /* Vẫn cho phép kéo bong bóng đi */
+    -webkit-app-region: drag !important;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Hiệu ứng phóng to nhẹ khi di chuột vào */
+body.mini-mode .waifu-standee:hover {
+    transform: scale(1.1);
+}
+
+/* Chỉnh ảnh Waifu bên trong bong bóng (Zoom vào mặt) */
+body.mini-mode .waifu-standee img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center; /* Lấy phần đầu */
+    transform: scale(1.4) translateY(15px);
+    margin: 0 !important;
+    filter: drop-shadow(0 0 0 transparent);
+    
+    -webkit-app-region: drag !important;
+    pointer-events: auto;
+}
+
+/* Nút mở rộng (chỉ hiện khi hover vào bong bóng) */
+#expand-overlay {
+    display: none;
+}
+body.mini-mode #expand-overlay {
+    display: flex;
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.4);
+    color: white;
+    font-size: 30px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 10000;
+}
+body.mini-mode .waifu-standee:hover #expand-overlay {
+    opacity: 1;
+}
+
+/* =========================================
+   4. GIAO DIỆN CHÍNH (BÌNH THƯỜNG)
+   ========================================= */
+
+.container {
+    background: linear-gradient(135deg, #fff0f5 0%, #ffe6f2 100%);
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+    padding: 20px;
+    
+    min-width: 350px;
+    max-width: 400px;
+    min-height: 400px;
+    
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0; 
+
+    /* Khung chat chứa nút bấm -> Không cho kéo */
+    -webkit-app-region: no-drag; 
+    position: relative;
+    z-index: 5; 
+}
+
+.waifu-img {
+    height: 450px; 
+    width: auto;
+    margin-right: -50px; 
+    position: relative;
+    z-index: 10;
+    flex-shrink: 0; 
+    
+    /* Hình nhân vật ở chế độ thường -> Cho phép kéo */
+    -webkit-app-region: drag !important;
+    pointer-events: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* Scrollbar đẹp */
+.chat-list::-webkit-scrollbar { width: 6px; }
+.chat-list::-webkit-scrollbar-track { background: transparent; }
+.chat-list::-webkit-scrollbar-thumb { background: #ffb7b2; border-radius: 3px; }
+.chat-list::-webkit-scrollbar-thumb:hover { background: #ff9e99; }

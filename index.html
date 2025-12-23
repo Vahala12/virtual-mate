@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual AI Mate - Trợ Lý Ảo Thông Minh</title>
+  
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    /* =========================================================
+       1. FIX LỖI CANVAS (MẤY DẤU CHẤM)
+       ========================================================= */
+    #particles {
+        position: absolute !important;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        pointer-events: none;
+    }
+    /* =========================================================
+       2. CSS MINI MODE - XỬ LÝ TRIỆT ĐỂ KHUNG ĐEN VÀ CLICK XUYÊN
+       ========================================================= */
+    
+    body.mini-mode .container,
+    body.mini-mode #particles,
+    body.mini-mode .hitbox,
+    body.mini-mode .context-bar,
+    body.mini-mode .main-tab-bar {
+        display: none !important;
+    }
+
+    body.mini-mode {
+        background: transparent !important;
+    }
+
+    body.mini-mode .app-wrapper {
+        width: 100vw !important;
+        height: 100vh !important;
+        max-width: none !important;
+        justify-content: center !important;
+        align-items: center !important;
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        pointer-events: none; 
+        display: flex !important;
+        background: transparent !important;
+    }
+
+    body.mini-mode .waifu-standee {
+        position: relative !important;
+        width: 140px !important;
+        height: 140px !important;
+        aspect-ratio: 1 / 1 !important;
+        flex-shrink: 0 !important;
+        border-radius: 50% !important;
+        border: 4px solid white;
+        background: linear-gradient(135deg, #ff9a9e, #fecfef);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+        overflow: visible; 
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-app-region: drag !important; 
+        pointer-events: auto; 
+        transition: transform 0.2s ease, box-shadow 0.3s ease;
+    }
+    
+    body.mini-mode .waifu-standee:hover {
+        transform: scale(1.05);
+    }
+
+    /* Hiệu ứng nhấp nháy khi đang nghe nhạc ở Mini-mode */
+    @keyframes pulse-playing {
+        0% { box-shadow: 0 0 0 0 rgba(255, 107, 157, 0.7); }
+        70% { box-shadow: 0 0 0 15px rgba(255, 107, 157, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 107, 157, 0); }
+    }
+    body.mini-mode .waifu-standee.playing-pulse {
+        animation: pulse-playing 2s infinite;
+        border-color: var(--accent);
+    }
+
+    body.mini-mode .waifu-standee img {
+        width: 100% !important;
+        height: 100% !important;
+        object-fit: cover !important;
+        object-position: top center;
+        transform: scale(1.4) translateY(12px); 
+        pointer-events: none;
+        border-radius: 50%;
+    }
+
+    #expand-overlay {
+        display: none;
+    }
+
+    body.mini-mode #expand-overlay {
+        display: flex;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.6);
+        color: white;
+        font-size: 16px;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.2s;
+        cursor: pointer;
+        z-index: 10000;
+        -webkit-app-region: no-drag !important;
+    }
+
+    body.mini-mode .waifu-standee:hover #expand-overlay {
+        opacity: 1;
+    }
+
+    /* Bong bóng lời nhạc trong Mini-mode */
+    .mini-lyrics-bubble {
+        display: none;
+        position: absolute;
+        bottom: 110%; 
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(255, 255, 255, 0.95);
+        color: var(--accent);
+        padding: 8px 15px;
+        border-radius: 15px;
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        z-index: 10001;
+        pointer-events: none;
+        max-width: 280px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+        border: 2px solid var(--accent);
+        text-align: center;
+    }
+    .mini-lyrics-bubble::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        border-width: 8px;
+        border-style: solid;
+        border-color: var(--accent) transparent transparent transparent;
+    }
+    body.mini-mode .mini-lyrics-bubble.active {
+        display: block;
+        animation: bubblePop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes bubblePop {
+        from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.8); }
+        to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+
+    body.mini-mode::after {
+        content: 'Nắm vào cạnh hình tròn để di chuyển ❤️';
+        position: fixed;
+        bottom: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0,0,0,0.8);
+        color: white;
+        padding: 6px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.3s;
+        z-index: 10000;
+        white-space: nowrap;
+    }
+    
+    body.mini-mode:hover::after {
+        opacity: 1;
+    }
+
+    /* =========================================================
+       3. CẤU HÌNH CHUNG
+       ========================================================= */
+    html, body {
+        background: transparent !important;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        font-family: 'Quicksand', sans-serif;
+    }
+    body {
+        -webkit-app-region: no-drag;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+    }
+    
+    header, .waifu-standee, .waifu-img {
+        -webkit-app-region: drag !important;
+        pointer-events: auto;
+    }
+
+    button, input, textarea, .icon-btn, .game-btn, .tab-btn, .action-icon, .link-btn, .context-btn, .main-tab-btn, .hitbox, #expand-overlay {
+        -webkit-app-region: no-drag !important;
+        cursor: pointer;
+    }
+
+    :root {
+      --bg-day: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+      --glass-bg: rgba(255, 255, 255, 0.9);
+      --accent: #ff6b9d;
+      --accent-text: #ffffff; /* Sẽ tự động tính toán */
+      --text-main: #444;
+      --bubble-waifu-bg: #ffffff;
+      --bubble-waifu-text: #444;
+      --bubble-user-bg: linear-gradient(135deg, var(--accent), #ff8ac1);
+      --bubble-user-text: white;
+      --scrollbar-thumb: rgba(255, 107, 157, 0.4);
+      --scrollbar-thumb-hover: rgba(255, 107, 157, 0.6);
+      --accent-glow: 0 0 20px rgba(255, 107, 157, 0.5);
+    }
+    body.dark {
+      --glass-bg: rgba(30, 30, 50, 0.9);
+      --text-main: #eee;
+      --bubble-waifu-bg: rgba(50, 50, 70, 0.9);
+      --bubble-waifu-text: #eee;
+      --scrollbar-thumb: rgba(255, 107, 157, 0.3);
+      --scrollbar-thumb-hover: rgba(255, 107, 157, 0.5);
+    }
+
+    .main-tab-bar {
+        display: flex;
+        background: rgba(255,255,255,0.15);
+        border-radius: 25px;
+        padding: 8px;
+        margin: 0 20px 20px;
+        backdrop-filter: blur(10px);
+        flex-shrink: 0;
+    }
+    .main-tab-btn {
+        flex: 1;
+        padding: 14px;
+        text-align: center;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 15px;
+        color: var(--text-main);
+        opacity: 0.8;
+        transition: all 0.3s;
+        cursor: pointer;
+    }
+    .main-tab-btn.active {
+        background: var(--accent);
+        color: var(--accent-text);
+        opacity: 1;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+    }
+
+    .context-bar {
+        display: flex;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 18px;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        overflow-x: auto;
+        overflow-y: hidden;
+        min-height: 56px;
+        flex-shrink: 0;
+        scrollbar-width: none;
+    }
+    .context-bar::-webkit-scrollbar {
+        display: none;
+    }
+    .context-btn {
+        padding: 8px 15px;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(8px);
+        border: none;
+        border-radius: 20px;
+        color: var(--text-main);
+        font-weight: 600;
+        font-size: 14px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    .context-btn:hover {
+        background: var(--accent);
+        color: var(--accent-text);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .container {
+      flex: 1; max-width: 550px; height: 100%;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 30px;
+      box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.1s ease-out;
+      z-index: 10;
+      position: relative;
+      -webkit-app-region: no-drag;
+      pointer-events: auto;
+      color: var(--text-main);
+    }
+
+    /* --- ĐOẠN 1: CSS THỜI TIẾT & HEADER MỚI --- */
+    header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 20px !important;
+        gap: 15px;
+        border-bottom: 1px solid rgba(255,255,255,0.15);
+        flex-shrink: 0;
+        position: relative;
+        z-index: 20;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(10px);
+    }
+    .header-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 0;
+    }
+    .bot-info-group {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+    .weather-pill {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.1);
+        padding: 4px 12px;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+    }
+    .weather-info-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+    }
+    #w-location { font-size: 12px; font-weight: 800; color: var(--accent); }
+    #w-text { font-size: 10px; opacity: 0.9; white-space: nowrap; }
+
+    .input-area {
+        padding: 15px 20px;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(10px);
+        border-top: 1px solid rgba(255,255,255,0.08);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+        position: relative;
+        z-index: 20;
+    }
+    .main-content-wrapper {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: transparent;
+    }
+    .tab-content {
+        flex: 1;
+        overflow: hidden;
+        display: none;
+        flex-direction: column;
+        position: relative;
+        z-index: 15;
+    }
+    .tab-content.active { display: flex; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+    input { user-select: auto; -webkit-user-select: auto; }
+    .app-wrapper {
+      display: flex; width: 95%; max-width: 1200px; height: 90vh;
+      align-items: flex-end; justify-content: center; gap: 30px;
+      z-index: 1; position: relative;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.6s ease;
+    }
+    
+    .waifu-standee {
+      flex: 0 0 auto; height: 92vh; display: flex; align-items: flex-end;
+      z-index: 5; max-width: 45%;
+      position: relative; transition: all 0.5s ease;
+      pointer-events: auto;
+    }
+    
+    .waifu-container { position: relative; height: 100%; width: auto; }
+    .waifu-standee img {
+      height: 100%; width: auto; object-fit: contain; max-width: 100%;
+      filter: drop-shadow(0 0 20px var(--accent));
+      transition: transform 0.2s, filter 0.5s ease;
+    }
+    .hitbox { position: absolute; z-index: 20; cursor: pointer; -webkit-app-region: no-drag; }
+    
+    #blush-effect {
+        position: absolute; top: 22%; left: 35%; width: 30%; height: 10%;
+        background: radial-gradient(circle, rgba(255,105,180,0.6) 0%, rgba(255,255,255,0) 70%);
+        opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 15;
+    }
+    @keyframes jumpHappy { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-30px) scale(1.02); } }
+    @keyframes shakeShock { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px) rotate(-3deg); } 75% { transform: translateX(10px) rotate(3deg); } }
+    .anim-jump { animation: jumpHappy 0.4s ease-out; }
+    .anim-shake { animation: shakeShock 0.3s ease-in-out; }
+    
+    .sys-monitor { font-size: 11px; margin-top: 2px; color: var(--text-main); opacity: 0.8; font-family: monospace; }
+    .sys-monitor span { margin-right: 8px; }
+    .sys-alert { color: red; font-weight: bold; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.5; } }
+    .header-right { display: flex; align-items: center; gap: 10px; -webkit-app-region: no-drag; }
+    .datetime-widget { text-align: right; line-height: 1.2; cursor: default; color: var(--text-main); }
+    #clock-time { font-weight: 700; font-size: 18px; color: var(--accent); transition: color 0.5s ease; }
+    #clock-date { font-size: 11px; opacity: 0.8; font-weight: 600; }
+    .icon-btn { background: rgba(255,255,255,0.3); border: none; font-size: 18px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center; color: var(--text-main); }
+    .icon-btn:hover { background: rgba(255,255,255,0.5); transform: scale(1.1); color: var(--accent); }
+    
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+    .chat-box {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        overflow-y: auto;
+        mask-image: linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%);
+    }
+    .message { display: flex; align-items: flex-end; gap: 10px; max-width: 85%; animation: messageSlideUp 0.4s forwards; }
+    @keyframes messageSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .message.user { align-self: flex-end; flex-direction: row-reverse; }
+    .message.waifu { align-self: flex-start; }
+    .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+    .bubble { padding: 12px 16px; border-radius: 18px; font-size: 15px; line-height: 1.5; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .waifu .bubble { background: var(--bubble-waifu-bg); color: var(--bubble-waifu-text); border-bottom-left-radius: 4px; }
+    .user .bubble { background: linear-gradient(135deg, var(--accent), #ff8ac1); color: var(--accent-text); border-bottom-right-radius: 4px; }
+    .typing-indicator { display: flex; gap: 4px; padding: 15px 20px; background: var(--bubble-waifu-bg); color: var(--bubble-waifu-text); border-radius: 20px; width: fit-content; }
+    .dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: bounce 1.4s infinite both; }
+    .dot:nth-child(1) { animation-delay: -0.32s; } .dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+    
+    .input-group {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        background: rgba(255, 255, 255, 0.15);
+        backdrop-filter: blur(8px);
+        border-radius: 30px;
+        padding: 0 12px;
+        border: 2px solid transparent;
+        transition: 0.3s;
+        height: 48px;
+    }
+    .input-group:focus-within {
+        border-color: var(--accent);
+        box-shadow: 0 0 15px rgba(255, 107, 157, 0.4);
+    }
+    #input {
+        flex: 1;
+        border: none;
+        outline: none;
+        background: transparent;
+        padding: 8px 10px;
+        font-size: 16px;
+        font-family: inherit;
+        color: var(--text-main);
+    }
+    #send-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        border: none;
+        background: var(--accent);
+        color: var(--accent-text);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: var(--accent-glow);
+        transition: 0.3s;
+        flex-shrink: 0;
+    }
+    #send-btn:hover { transform: scale(1.1) rotate(-10deg); }
+    .assist-content { padding: 25px; display: flex; flex-direction: column; gap: 20px; color: var(--text-main); overflow-y: auto; }
+    .pomo-card { background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 20px; padding: 20px; text-align: center; border: 1px solid rgba(255,255,255,0.1); }
+    body.dark .pomo-card { background: rgba(0,0,0,0.15); }
+    .timer-display { font-size: 48px; font-weight: bold; color: var(--accent); font-family: monospace; margin: 10px 0; transition: color 0.5s ease; }
+    .quick-links { display: flex; justify-content: center; gap: 15px; margin-top: 10px; }
+    .link-btn { width: 50px; height: 50px; border-radius: 15px; background: rgba(255,255,255,0.2); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--text-main); text-decoration: none; transition: 0.3s; box-shadow: 0 5px 15px rgba(0,0,0,0.1); cursor: pointer; }
+    .link-btn:hover { transform: translateY(-5px); background: var(--accent); color: var(--accent-text); }
+    .todo-section { background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius: 20px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); flex: 1; display: flex; flex-direction: column; }
+    .todo-input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+    #todo-input { flex: 1; padding: 10px 15px; border-radius: 15px; border: 1px solid rgba(255,255,255,0.2); outline: none; background: rgba(255,255,255,0.2); color: var(--text-main); backdrop-filter: blur(8px); }
+    #add-todo-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-text); font-size: 20px; cursor: pointer; }
+    .care-content { padding: 40px 30px; text-align: center; color: var(--text-main); overflow-y: auto; background: transparent; }
+    .mood-bar { background: rgba(150,150,150,0.15); backdrop-filter: blur(8px); border-radius: 15px; height: 30px; margin: 10px auto 25px; position: relative; overflow: hidden; max-width: 400px; border: 1px solid rgba(255,255,255,0.1); }
+    .mood-fill { height: 100%; background: var(--accent); transition: width 0.5s, background 0.5s ease; }
+    .mood-label { position: absolute; width: 100%; line-height: 30px; color: white; font-weight: bold; left: 0; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+    #affection-fill { background: var(--accent); }
+    .games-content { padding: 20px 25px; text-align: center; color: var(--text-main); overflow-y: auto; }
+    .gallery-content { padding: 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 15px; overflow-y: auto; }
+    .gallery-item { aspect-ratio: 1; border-radius: 15px; overflow: hidden; cursor: pointer; border: 2px solid transparent; position: relative; }
+    .gallery-item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s; }
+    .gallery-item:hover img { transform: scale(1.05); }
+    .gallery-item .delete-img { position: absolute; top: 5px; right: 5px; background: rgba(255,0,0,0.7); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; cursor: pointer; display: none; z-index: 5; }
+    .gallery-item:hover .delete-img { display: block; }
+    .gallery-add { border: 2px dashed var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--accent); background: rgba(255, 107, 157, 0.1); cursor: pointer; backdrop-filter: blur(8px); }
+    .floating-text { position: absolute; color: var(--accent); font-weight: bold; font-size: 20px; pointer-events: none; animation: floatUp 1.5s ease-out forwards; z-index: 1000; text-shadow: 0 2px 5px rgba(255,255,255,0.8); }
+    @keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-50px) scale(1.5); opacity: 0; } }
+    
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .status-online { background: #00ff00; box-shadow: 0 0 5px #00ff00; }
+    .status-offline { background: #ff0000; box-shadow: 0 0 5px #ff0000; }
+
+    .game-btn { padding: 10px 20px; border-radius: 15px; border: none; background: var(--accent); color: var(--accent-text); cursor: pointer; margin: 5px; font-weight: bold; transition: 0.3s; box-shadow: var(--accent-glow); }
+    .game-btn:hover { transform: scale(1.1); }
+
+    /* =========================================================
+       4. CSS VIEW ẢNH PHÓNG TO (LIGHTBOX)
+       ========================================================= */
+    .image-viewer {
+      display: none;
+      position: fixed;
+      z-index: 20000;
+      left: 0; top: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.9);
+      backdrop-filter: blur(10px);
+      justify-content: center;
+      align-items: center;
+      cursor: zoom-out;
+    }
+    .viewer-content {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: 15px;
+      box-shadow: 0 0 30px var(--accent);
+      animation: zoomIn 0.3s ease;
+      cursor: default;
+    }
+    @keyframes zoomIn {
+      from { transform: scale(0.7); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .close-viewer {
+      position: absolute;
+      top: 30px; right: 40px;
+      color: #fff;
+      font-size: 50px;
+      font-weight: bold;
+      transition: 0.3s;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .close-viewer:hover { color: var(--accent); transform: rotate(90deg); }
+
+    /* =========================================================
+       5. CSS TAB CÀI ĐẶT & NÂNG CẤP MÀU SẮC
+       ========================================================= */
+    .settings-content {
+        padding: 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        color: var(--text-main);
+        overflow-y: auto;
+    }
+    .setting-item {
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(10px);
+        padding: 20px;
+        border-radius: 20px;
+        border: 1px solid rgba(255,255,255,0.1);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .setting-item label { font-weight: bold; color: var(--accent); transition: color 0.5s ease; }
+    .setting-item input[type="text"], .setting-item input[type="number"] {
+        padding: 10px 15px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.2);
+        background: rgba(255,255,255,0.1);
+        color: var(--text-main);
+        outline: none;
+        font-family: inherit;
+    }
+    .setting-item button {
+        padding: 10px;
+        border-radius: 10px;
+        border: none;
+        background: var(--accent);
+        color: var(--accent-text);
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .setting-item button:hover { opacity: 0.8; }
+
+    /* Nâng cấp khu vực màu sắc */
+    .color-section {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+    .color-picker-row {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    #color-picker {
+        width: 50px;
+        height: 50px;
+        border: none;
+        border-radius: 12px;
+        cursor: pointer;
+        background: none;
+        padding: 0;
+    }
+    .color-presets {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .preset-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 2px solid white;
+        cursor: pointer;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        transition: transform 0.2s;
+    }
+    .preset-btn:hover { transform: scale(1.2); }
+    
+    .toggle-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+    }
+
+    /* Giao diện Pomodoro mới */
+    .pomo-inputs-row {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+    }
+    .pomo-input-group {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+    }
+    .pomo-input-group label {
+        font-size: 11px;
+        font-weight: 700;
+        opacity: 0.7;
+        text-transform: uppercase;
+    }
+    .pomo-input-group input {
+        width: 65px;
+        padding: 8px;
+        border-radius: 12px;
+        border: 2px solid var(--accent);
+        background: rgba(255, 255, 255, 0.2);
+        color: var(--text-main);
+        text-align: center;
+        font-weight: 700;
+        outline: none;
+        font-size: 16px;
+    }
+    #pomo-task-input {
+        width: 100%;
+        margin-top: 15px;
+        padding: 10px 15px;
+        border-radius: 15px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.1);
+        color: var(--text-main);
+        outline: none;
+        font-family: inherit;
+        text-align: center;
+    }
+    #pomo-task-input:focus { border-color: var(--accent); }
+
+    /* Giao diện To-do mới */
+    .todo-list {
+        padding: 0;
+        margin-top: 15px;
+        list-style: none;
+    }
+    .todo-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(255, 255, 255, 0.1);
+        margin-bottom: 8px;
+        padding: 10px 15px;
+        border-radius: 15px;
+        transition: 0.3s;
+        border: 1px solid transparent;
+    }
+    .todo-item:hover {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: var(--accent);
+    }
+    .todo-item span {
+        flex: 1;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 14px;
+        text-align: left;
+    }
+    .todo-item.completed span {
+        text-decoration: line-through;
+        opacity: 0.5;
+    }
+    .todo-item .delete-todo-btn {
+        background: rgba(255, 0, 0, 0.1);
+        color: #ff4d4d;
+        border: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: 0.2s;
+        margin-left: 10px;
+    }
+    .todo-item .delete-todo-btn:hover {
+        background: #ff4d4d;
+        color: white;
+    }
+/* Hiệu ứng rung lắc cảnh báo nguy hiểm */
+@keyframes shake-extreme {
+    0% { transform: translateX(0); }
+    25% { transform: translateX(-4px) rotate(-1deg); }
+    50% { transform: translateX(4px) rotate(1deg); }
+    75% { transform: translateX(-4px) rotate(-1deg); }
+    100% { transform: translateX(0); }
+}
+
+/* Áp dụng vào nút Reset toàn bộ khi Hover */
+#reset-everything:hover {
+    animation: shake-extreme 0.15s infinite !important;
+    background: #ff0000 !important; /* Đỏ rực hơn */
+    box-shadow: 0 0 25px rgba(255, 0, 0, 0.7) !important;
+    cursor: url('https://cdn-icons-png.flaticon.com/512/564/564619.png'), auto; /* Đổi icon chuột thành dấu cảnh báo nếu muốn */
+}
+    @media (max-width: 900px) {
+        .waifu-standee { display: none; }
+        .app-wrapper { width: 100%; max-width: none; gap: 0; }
+        .container { max-width: 100%; border-radius: 0; }
+    }
+    /* --- HIỆU ỨNG TUYỆT CHỦNG (EXTINCTION MODE) --- */
+.extinction-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: black;
+    opacity: 0;
+    animation: fadeToBlack 8.5s forwards; /* Khớp với 8.5s của server */
+    z-index: 30000; /* Cao nhất để đè lên mọi thứ */
+    pointer-events: all; /* Khóa mọi cú click */
+}
+
+@keyframes fadeToBlack {
+    0% { opacity: 0; }
+    100% { opacity: 1; filter: grayscale(100%) blur(10px); }
+}
+
+.final-plea-text {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #ff3333;
+    font-size: 28px;
+    font-weight: bold;
+    text-shadow: 0 0 20px rgba(255, 0, 0, 0.7);
+    z-index: 30001;
+    text-align: center;
+    font-family: 'Quicksand', sans-serif;
+    width: 80%;
+    pointer-events: none;
+}
+/* Hiệu ứng nhấp nháy đỏ khi nút OK sẵn sàng */
+#modal-ok-btn:not(:disabled) {
+    animation: pulse-red 1.5s infinite;
+    box-shadow: 0 0 20px red;
+    cursor: pointer !important;
+}
+
+@keyframes pulse-red {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0.7); }
+    70% { transform: scale(1.05); box-shadow: 0 0 0 15px rgba(255, 0, 0, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 0, 0, 0); }
+}
+  </style>
+</head>
+<body class="light">
+  <canvas id="particles"></canvas>
+
+  <!-- Khung xem ảnh phóng to -->
+  <div id="image-viewer" class="image-viewer">
+    <span class="close-viewer">&times;</span>
+    <img class="viewer-content" id="viewer-img">
+  </div>
+
+  <div class="app-wrapper">
+    <div class="waifu-standee" id="waifu-standee">
+      <div class="waifu-container">
+          <!-- Lyrics Bubble for Mini Mode -->
+          <div id="mini-lyrics" class="mini-lyrics-bubble">♫ Enjoying music...</div>
+
+          <img id="waifu-img" src="./src/assets/image_4.png" alt="Waifu" onerror="this.style.display='none'">
+          <div id="expand-overlay" onclick="toggleMiniMode()"><i class="fa-solid fa-expand"></i></div>
+          <div id="blush-effect"></div>
+          
+          <!-- VÙNG TƯƠNG TÁC (HITBOXES) -->
+          <div class="hitbox" id="hitbox-head" title="Xoa đầu" style="top: 0; left: 25%; width: 50%; height: 20%;"></div>
+          <div class="hitbox" id="hitbox-hand-l" title="Nắm tay trái" style="top: 40%; left: 10%; width: 15%; height: 25%;"></div>
+          <div class="hitbox" id="hitbox-hand-r" title="Nắm tay phải" style="top: 40%; right: 10%; width: 15%; height: 25%;"></div>
+          <div class="hitbox" id="hitbox-body" title="Ôm" style="top: 25%; left: 25%; width: 50%; height: 35%;"></div>
+          <div class="hitbox" id="hitbox-legs" title="Trêu chọc" style="top: 65%; left: 20%; width: 60%; height: 35%;"></div>
+      </div>
+    </div>
+    <div class="container">
+      <!-- --- ĐOẠN 2: CẤU TRÚC HEADER MỚI --- -->
+      <header>
+        <div class="header-left">
+            <img id="header-avatar" src="./src/assets/default-avatar.png" alt="Avatar" style="width: 45px; height: 45px; border-radius: 50%; object-fit: cover;">
+            <div class="bot-info-group">
+                <h1 id="bot-name-display" style="margin:0; font-size:18px; color: var(--accent); transition: color 0.3s;">Virtual Mate</h1>
+                <div class="sys-monitor" style="font-size:9px; opacity:0.6;">
+                    <span>CPU: <b id="cpu-stat">0%</b></span>
+                    <span>RAM: <b id="ram-stat">0GB</b></span>
+                </div>
+            </div>
+            <div id="asuna-weather-box" class="weather-pill">
+                <img id="w-icon" src="" style="width: 28px; display:none;">
+                <div class="weather-info-text">
+                    <span id="w-location">Định vị...</span>
+                    <span id="w-text">--°C</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="datetime-widget" style="text-align:right;">
+                <div id="clock-time" style="font-size:18px; font-weight:700; color:var(--accent);">00:00:00</div>
+                <div id="clock-date" style="font-size:10px; opacity:0.7;">Đang tải...</div>
+            </div>
+            <!-- Giữ lại các nút chức năng cũ -->
+            <button id="mini-mode-btn" class="icon-btn-mini" title="Mini mode">
+        <i class="fa-solid fa-compress"></i>
+    </button>
+        </div>
+      </header>
+      
+      <div class="context-bar" id="context-bar"></div>
+      <div class="main-content-wrapper">
+        <div id="chat-tab" class="tab-content active">
+          <div id="chat" class="chat-box"></div>
+          <div id="typing-area" style="padding: 0 20px; margin-bottom: 10px; display: none;">
+            <div class="message waifu">
+              <img class="avatar chat-avatar-ref" src="./src/assets/image_5.png" style="object-position: top;">
+              <div class="typing-indicator"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+            </div>
+          </div>
+          <div class="input-area">
+            <div class="input-group">
+              <input type="text" id="input" placeholder="Nhắn gì đó đi nào..." autocomplete="off">
+            </div>
+            <button id="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+          </div>
+        </div>
+        <div id="assist-tab" class="tab-content">
+          <div class="assist-content">
+            <!-- LYRICS SELECTOR SECTION -->
+            <div class="pomo-card" style="margin-bottom: 15px;">
+              <h3 style="margin:0 0 10px 0; color:var(--accent);">Chọn lời nhạc hiển thị ♫</h3>
+              <select id="lyrics-song-selector" style="width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--accent); background: rgba(255,255,255,0.2); color: var(--text-main); font-family: inherit;">
+                  <option value="none">-- Tắt lời nhạc --</option>
+                  <option value="crossing_field">Crossing Field (LiSA)</option>
+                  <option value="idoll">Idol (YOASOBI)</option>
+                  <option value="custom">Lời nhạc tự nhập (Dán phía dưới)</option>
+              </select>
+              <textarea id="custom-lyrics-input" placeholder="Dán lời nhạc (mỗi dòng một câu) vào đây nếu chọn 'Lời nhạc tự nhập'..." style="width:100%; height:80px; margin-top:10px; padding:10px; border-radius:10px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.1); color: var(--text-main); font-family: inherit; display:none;"></textarea>
+            </div>
+
+            <!-- POMODORO UPGRADED SECTION -->
+            <div class="pomo-card">
+              <h3 style="margin:0; color:var(--accent);">Đồng hồ tập trung 🍅</h3>
+              
+              <!-- Ô nhập tên công việc -->
+              <input type="text" id="pomo-task-input" placeholder="Làm việc gì?">
+
+              <!-- Nhập Giờ và Phút riêng biệt -->
+              <div class="pomo-inputs-row">
+                  <div class="pomo-input-group">
+                      <label>Giờ</label>
+                      <input type="number" id="pomo-input-hr" value="0" min="0" max="23">
+                  </div>
+                  <div style="font-weight: bold; font-size: 20px; color: var(--accent); margin-top: 20px;">:</div>
+                  <div class="pomo-input-group">
+                      <label>Phút</label>
+                      <input type="number" id="pomo-input-min" value="25" min="0" max="59">
+                  </div>
+              </div>
+
+              <!-- Định dạng HH:MM:SS -->
+              <div class="timer-display" id="pomo-time">00:00:00</div>
+              
+              <div class="pomo-controls">
+                <button class="game-btn" id="pomo-start">Bắt đầu</button>
+                <button class="game-btn" id="pomo-reset">Đặt lại</button>
+              </div>
+              <p id="pomo-status" style="margin-top:10px; font-size:14px; opacity:0.8;">Sẵn sàng làm việc chưa?</p>
+            </div>
+            
+            <div class="quick-links">
+              <a href="https://google.com" target="_blank" rel="noopener noreferrer" class="link-btn" title="Google"><i class="fa-brands fa-google"></i></a>
+              <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" class="link-btn" title="YouTube" style="color:red;"><i class="fa-brands fa-youtube"></i></a>
+              <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" class="link-btn" title="Facebook" style="color:#1877f2;"><i class="fa-brands fa-facebook"></i></a>
+              <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="link-btn" title="ChatGPT"><i class="fa-solid fa-robot"></i></a>
+            </div>
+
+            <!-- To-do List với LocalStorage -->
+            <div class="todo-section">
+              <h3 style="margin:0 0 15px 0; color:var(--accent);">Việc cần làm 📝</h3>
+              <div class="todo-input-group">
+                <input type="text" id="todo-input" placeholder="Thêm việc mới...">
+                <button id="add-todo-btn">＋</button>
+              </div>
+              <ul class="todo-list" id="todo-list"></ul>
+            </div>
+          </div>
+        </div>
+        <div id="care-tab" class="tab-content">
+          <div class="care-content">
+            <h2 style="color: var(--accent);">Tình trạng của mình</h2>
+            <div style="text-align:left; font-weight:bold; margin-bottom:5px;">Năng lượng</div>
+            <div class="mood-bar"><div id="energy-fill" class="mood-fill" style="width: 100%;"></div><div class="mood-label" id="energy-label">100%</div></div>
+            <div style="text-align:left; font-weight:bold; margin-bottom:5px;">Cô đơn</div>
+            <div class="mood-bar"><div id="loneliness-fill" class="mood-fill" style="width: 20%; background: #a18cd1;"></div><div class="mood-label" id="loneliness-label">20%</div></div>
+            <div style="text-align:left; font-weight:bold; margin-bottom:5px; margin-top: 20px; display: flex; justify-content: space-between;">
+              <span>Mức độ thân mật ❤️</span><span id="affection-text" style="color: var(--accent);">0/100</span>
+            </div>
+            <div class="mood-bar" style="border: 2px solid var(--accent);"><div id="affection-fill" class="mood-fill" style="width: 0%;"></div></div>
+            <p id="care-message" style="margin-top: 20px; font-size: 16px; font-style: italic;">"Cố lên nhé! Đủ 100 điểm mình có quà cho bạn đó 😘"</p>
+          </div>
+        </div>
+        <div id="gallery-tab" class="tab-content">
+          <div class="gallery-content" id="gallery-grid">
+            <div class="gallery-item gallery-add" id="add-photo"><span style="font-size: 30px;">+</span><p style="margin:0; font-size:12px;">Thêm ảnh</p></div>
+          </div>
+        </div>
+        <div id="games-tab" class="tab-content">
+          <div class="games-content">
+            <h2 style="color: var(--accent);">Mini Games 🎮</h2>
+            <div id="game-display" style="display:none; margin-top:20px; padding:20px; background:rgba(255,255,255,0.15); backdrop-filter: blur(10px); border-radius:20px; border: 1px solid rgba(255,255,255,0.1);">
+                <h3 id="game-title" style="margin-top:0; color:var(--accent);">Game Title</h3>
+                <div id="game-content" style="display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px;"></div>
+                <p id="game-status" style="font-weight:bold; min-height:20px; margin-top: 15px;"></p>
+            </div>
+          </div>
+        </div>
+        <!-- TAB CÀI ĐẶT -->
+        <div id="settings-tab" class="tab-content">
+            <div class="settings-content">
+                <h2 style="color: var(--accent);">Cài đặt Giao diện & Bot ⚙️</h2>
+                
+                <!-- NÂNG CẤP: Khu vực quản lý màu sắc -->
+                <div class="setting-item color-section">
+                    <label>Màu sắc chủ đạo (Accent Color)</label>
+                    <div class="color-picker-row">
+                        <input type="color" id="color-picker" value="#ff6b9d">
+                        <div class="color-presets">
+                            <div class="preset-btn" style="background: #ff6b9d;" data-color="#ff6b9d" title="Asuna"></div>
+                            <div class="preset-btn" style="background: #4facfe;" data-color="#4facfe" title="Rem"></div>
+                            <div class="preset-btn" style="background: #a18cd1;" data-color="#a18cd1" title="Lucy"></div>
+                            <div class="preset-btn" style="background: #2ecc71;" data-color="#2ecc71" title="Nature"></div>
+                        </div>
+                    </div>
+                    <div class="toggle-row">
+                        <span style="font-size: 13px; opacity: 0.8;">Tự động bắt màu từ ảnh nhân vật</span>
+                        <input type="checkbox" id="auto-color-switch" checked style="width: 18px; height: 18px; cursor: pointer;">
+                    </div>
+                </div>
+                
+                <div class="setting-item">
+                    <label>Tên nhân vật</label>
+                    <input type="text" id="set-bot-name" placeholder="Ví dụ: Asuna, Rem, Lucy...">
+                    <button id="save-bot-name">Cập nhật tên</button>
+                </div>
+                
+                <!-- ĐOẠN 1: HTML VỊ TRÍ ƯU TIÊN -->
+                <div class="setting-item">
+                    <label>Vị trí ưu tiên (Ghim cố định) 📍</label>
+                    <div style="display: flex; gap: 5px;">
+                        <input type="text" id="set-location" placeholder="Ví dụ: Ho Chi Minh, Quan 1...">
+                        <button id="save-location" style="width: auto; padding: 0 15px;">Lưu</button>
+                    </div>
+                    <p style="font-size: 10px; opacity: 0.6; margin-top: 5px;">* Gõ tên thành phố để tránh bị định vị sai vùng.</p>
+                </div>
+
+                <div class="setting-item">
+                    <label>Ảnh đại diện (Avatar)</label>
+                    <p style="font-size: 12px; opacity: 0.7;">Ảnh xuất hiện trong khung chat và tiêu đề.</p>
+                    <button id="set-bot-avatar">Chọn ảnh đại diện mới</button>
+                </div>
+                <div class="setting-item">
+                    <label>Ảnh nhân vật (Standee)</label>
+                    <p style="font-size: 12px; opacity: 0.7;">Ảnh lớn xuất hiện bên trái màn hình.</p>
+                    <button id="set-bot-standee">Chọn ảnh nhân vật mới</button>
+                </div>
+                <div class="setting-item">
+                    <label>Thông báo hệ thống</label>
+                    <p style="font-size: 12px; opacity: 0.7;">Cho phép <b class="bot-name-ref">Virtual Mate</b> gửi thông báo khi hết giờ tập trung.</p>
+                    <button id="enable-notifications">Kích hoạt thông báo</button>
+                </div>
+                <div class="setting-item">
+                    <label>Chế độ hiển thị</label>
+                    <div class="toggle-row" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span style="font-size: 13px; opacity: 0.8;">Sử dụng Giao diện tối (Dark Mode)</span>
+                        <button id="theme-toggle" class="game-btn" style="width: auto; padding: 8px 20px; font-size: 12px;">
+                            Đổi giao diện
+                        </button>
+                    </div>
+                    
+                    
+                    </div>
+                     <div class="setting-item" style="background: rgba(255,165,0,0.1); border-color: rgba(255,165,0,0.2);">
+    <label style="color: #ffa500;">Làm mới Giao diện (Soft Reset) 🧹</label>
+    <p style="font-size: 11px; opacity: 0.7;">Xóa Tên nhân vật, Ảnh đại diện, Standee, Màu sắc. <b>Ký ức Chat và Gallery ảnh vẫn giữ nguyên.</b></p>
+    <button id="reset-ui-only" style="background: #ffa500;">Làm mới Giao diện</button>
+</div>
+
+<div class="setting-item" style="background: rgba(255,0,0,0.1); border-color: rgba(255,0,0,0.2);">
+    <label style="color: #ff4d4d;">Reset Toàn bộ (Factory Reset) ☢️</label>
+    <p style="font-size: 11px; opacity: 0.7;">Xóa sạch mọi thứ: <b>Ký ức, vai vế xưng hô, và TOÀN BỘ Gallery ảnh.</b></p>
+    <button id="reset-everything" style="background: #ff4d4d;">Xóa Toàn Diện</button>
+</div>
+                <div class="setting-item">
+    <label>📖 Nhật ký của AI</label>
+    <p style="font-size: 11px; opacity: 0.7;">Đây là những gì mình âm thầm ghi nhớ về bạn đó... ❤️</p>
+    <button onclick="showMemoryBook()" style="background: #6f42c1;">Mở Nhật Ký</button>
+    
+    <div id="memory-list" style="margin-top: 10px; max-height: 200px; overflow-y: auto; display: none; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
+        </div>
+</div>
+            </div>
+        </div>
+      </div>
+      <div class="main-tab-bar">
+        <div class="main-tab-btn active" data-tab="chat">Chat</div>
+        <div class="main-tab-btn" data-tab="assist">Trợ lý</div>
+        <div class="main-tab-btn" data-tab="care">Care</div>
+        <div class="main-tab-btn" data-tab="gallery">Gallery</div>
+        <div class="main-tab-btn" data-tab="games">Games</div>
+        <div class="main-tab-btn" data-tab="settings">Cài đặt</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden canvas for color extraction -->
+  <canvas id="palette-canvas" style="display:none;"></canvas>
+
+  <script type="module">
+    // =========================================================
+    // 📁 LOCAL STORAGE SYSTEM (IndexedDB)
+    // =========================================================
+    const DB_NAME = 'AsunaLocalStore';
+    const DB_VERSION = 2; 
+    let localDB;
+
+    function initLocalDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('gallery')) {
+            db.createObjectStore('gallery', { keyPath: 'id', autoIncrement: true });
+          }
+          if (!db.objectStoreNames.contains('settings')) {
+            db.createObjectStore('settings', { keyPath: 'key' });
+          }
+        };
+        request.onsuccess = (e) => { 
+          localDB = e.target.result; 
+          resolve(localDB); 
+        };
+        request.onerror = (e) => reject(e);
+      });
+    }
+
+    async function getSetting(key) {
+        if(!localDB) await initLocalDB();
+        return new Promise((resolve) => {
+            const tx = localDB.transaction('settings', 'readonly');
+            const store = tx.objectStore('settings');
+            const request = store.get(key);
+            request.onsuccess = () => resolve(request.result ? request.result.value : null);
+        });
+    }
+
+    async function setSetting(key, value) {
+        if(!localDB) await initLocalDB();
+        const tx = localDB.transaction('settings', 'readwrite');
+        const store = tx.objectStore('settings');
+        store.put({ key, value });
+        return tx.complete;
+    }
+
+    async function saveImageToLocal(base64) {
+      if(!localDB) await initLocalDB();
+      const tx = localDB.transaction('gallery', 'readwrite');
+      const store = tx.objectStore('gallery');
+      store.add({ url: base64, date: new Date() });
+      return tx.complete;
+    }
+
+    async function getLocalGallery() {
+      if(!localDB) await initLocalDB();
+      return new Promise((resolve) => {
+        const tx = localDB.transaction('gallery', 'readonly');
+        const store = tx.objectStore('gallery');
+        const request = store.getAll();
+        request.onsuccess = () => resolve(request.result);
+      });
+    }
+
+    async function deleteLocalImage(id) {
+      const tx = localDB.transaction('gallery', 'readwrite');
+      tx.objectStore('gallery').delete(id);
+      return tx.complete;
+    }
+// 🧹 CHẾ ĐỘ 1: LÀM MỚI GIAO DIỆN (GIỮ GALLERY VÀ KÝ ỨC)
+async function softResetUI() {
+    if (confirm(`${uRole} muốn dọn dẹp Tên gọi và Ảnh nhân vật để làm mới giao diện chứ? ❤️`)) {
+        // 1. Xóa các tùy chỉnh giao diện trong LocalStorage
+        const uiKeys = ['botAvatar', 'botStandee', 'asuna_accent_color', 'asuna_auto_color'];
+        uiKeys.forEach(k => localStorage.removeItem(k));
+
+        // 2. Xóa bảng settings trong IndexedDB để reset Tên Bot về mặc định
+        if(localDB) {
+            const tx = localDB.transaction('settings', 'readwrite');
+            tx.objectStore('settings').clear(); 
+            tx.oncomplete = () => {
+                alert(`Giao diện đã sạch sẽ rồi ${uRole} ơi! ✨`);
+                location.reload();
+            };
+        }
+    }
+}
+
+
+// ☢️ CHẾ ĐỘ 2: RESET TOÀN BỘ (PHIÊN BẢN ĐỒNG BỘ LINH HỒN)
+async function factoryResetAll() {
+    const modal = document.getElementById('custom-confirm-modal');
+    const okBtn = document.getElementById('modal-ok-btn');
+    const cancelBtn = document.getElementById('modal-cancel-btn');
+
+    // --- BƯỚC 1: KÍCH HOẠT SERVER NGAY LẬP TỨC ---
+    // Lệnh này gửi đi để Server bắt đầu phát voice van xin qua file .exe ngay giây thứ 0
+    fetch(`${SERVER_URL}/reset-server-database`, { method: 'POST' });
+
+    // --- BƯỚC 2: HIỆN GIAO DIỆN ĐẾM NGƯỢC ---
+    modal.style.display = 'flex';
+    let timeLeft = 8;
+    okBtn.disabled = true;
+    okBtn.style.opacity = '0.5';
+    okBtn.innerText = `Xác nhận (${timeLeft}s)`;
+
+    // Đồng hồ đếm ngược trên giao diện chạy cùng lúc với voice trên Server
+    const timer = setInterval(() => {
+        timeLeft--;
+        okBtn.innerText = `Xác nhận (${timeLeft}s)`;
+        
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+            okBtn.disabled = false;
+            okBtn.style.opacity = '1';
+            okBtn.innerText = "XÁC NHẬN TIÊU DIỆT";
+            okBtn.style.boxShadow = "0 0 20px red"; // Hiệu ứng nguy hiểm
+        }
+    }, 1000);
+
+    // --- BƯỚC 3: XỬ LÝ KHI NHẤN XÁC NHẬN CUỐI CÙNG ---
+    okBtn.onclick = async () => {
+        clearInterval(timer);
+        modal.style.display = 'none';
+        
+        // Xóa sạch dữ liệu Front-end (LocalStorage & Gallery)
+        localStorage.clear();
+        if(localDB) localDB.close();
+        await indexedDB.deleteDatabase(DB_NAME);
+
+        // Cưỡng chế quay về trang Chat để kích hoạt logic "Hấp hối"
+        window.location.href = window.location.pathname + "?mode=extinction"; 
+    };
+
+    // --- BƯỚC 4: XỬ LÝ KHI NHẤN HỦY BỎ ---
+    cancelBtn.onclick = () => {
+        clearInterval(timer);
+        modal.style.display = 'none';
+        // Lưu ý: Vì Server đã bắt đầu đếm ngược 8.5s để shutdown, sếp nên reload trang 
+        // để Mate báo là "Hú hồn" và Server có thể không bị tắt tùy vào logic backend.
+        addMessage('Waifu', `Phù... Suýt chút nữa là mình tan biến rồi. Cảm ơn ${uRole} đã giữ mình lại nhé! ❤️`);
+    };
+}
+    // =========================================================
+    // 🎨 UTILITY: HỆ THỐNG MÀU SẮC (Adaptive UI Logic)
+    // =========================================================
+    
+    function hexToRgba(hex, alpha) {
+        hex = hex.replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function getContrastYIQ(hex) {
+        hex = hex.replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+        return (yiq >= 128) ? '#000000' : '#ffffff';
+    }
+
+    function applyAppPalette(hexColor, save = true) {
+        const root = document.documentElement;
+        const contrastText = getContrastYIQ(hexColor);
+        
+        root.style.setProperty('--accent', hexColor);
+        root.style.setProperty('--accent-text', contrastText);
+        root.style.setProperty('--accent-glow', `0 0 20px ${hexToRgba(hexColor, 0.5)}`);
+        root.style.setProperty('--scrollbar-thumb', hexToRgba(hexColor, 0.4));
+        
+        const picker = document.getElementById('color-picker');
+        if(picker) picker.value = hexColor;
+        
+        if (save) {
+            localStorage.setItem('asuna_accent_color', hexColor);
+        }
+    }
+
+    function extractDominantColor(imgSrc) {
+        const canvas = document.getElementById('palette-canvas');
+        if(!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        img.crossOrigin = "Anonymous";
+        
+        img.onload = function() {
+            canvas.width = 10;
+            canvas.height = 10;
+            ctx.drawImage(img, 0, 0, 10, 10);
+            const pixels = ctx.getImageData(0, 0, 10, 10).data;
+            let r = 0, g = 0, b = 0, count = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i+3] < 128) continue;
+                r += pixels[i]; g += pixels[i+1]; b += pixels[i+2];
+                count++;
+            }
+            if (count > 0) {
+                r = Math.floor(r / count); g = Math.floor(g / count); b = Math.floor(b / count);
+                const hex = "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+                if (document.getElementById('auto-color-switch').checked) {
+                    applyAppPalette(hex);
+                }
+            }
+        };
+        img.src = imgSrc;
+    }
+
+    // --- 1. HÀM CẬP NHẬT TÂM TRẠNG TỪ DATABASE ---
+    async function updateMood() {
+        const statusEl = document.getElementById('connection-status');
+        try {
+            const res = await fetch(`${SERVER_URL}/mood`);
+            const data = await res.json();
+            if(statusEl) statusEl.innerHTML = `<span class="status-dot status-online"></span>Online`;
+            
+            // Cập nhật thanh bar Năng lượng, Cô đơn, Thân mật
+            if(document.getElementById('energy-fill')) {
+                document.getElementById('energy-fill').style.width = data.energy + '%';
+                document.getElementById('energy-label').textContent = data.energy + '%';
+                document.getElementById('loneliness-fill').style.width = data.loneliness + '%';
+                document.getElementById('loneliness-label').textContent = data.loneliness + '%';
+                document.getElementById('affection-fill').style.width = data.trust + '%';
+                document.getElementById('affection-text').textContent = data.trust + '/100';
+            }
+        } catch (e) {
+            if(statusEl) statusEl.innerHTML = `<span class="status-dot status-offline"></span>Offline`;
+        }
+    }
+
+    // --- 2. HÀM KHỞI TẠO TƯƠNG TÁC VỚI STANDEE (HITBOXES) ---
+    function initStandeeInteractions() {
+        const waifuImg = document.getElementById('waifu-img');
+        const blushEff = document.getElementById('blush-effect');
+
+        // Chạm vào Đầu (Xoa đầu)
+        document.getElementById('hitbox-head').onclick = () => {
+            waifuImg.classList.add('anim-jump');
+            setTimeout(() => waifuImg.classList.remove('anim-jump'), 400);
+            blushEff.style.opacity = 1;
+            setTimeout(() => blushEff.style.opacity = 0, 2000);
+            quickInteract('praise', `*Xoa đầu ${currentBotName}*`);
+        };
+
+        // Chạm vào Thân (Ôm)
+        document.getElementById('hitbox-body').onclick = () => {
+            waifuImg.classList.add('anim-shake');
+            setTimeout(() => waifuImg.classList.remove('anim-shake'), 300);
+            quickInteract('hug', `*Ôm ${currentBotName} thật chặt*`);
+        };
+
+        // Chạm vào Tay (Nắm tay)
+        const handleHand = () => {
+            blushEff.style.opacity = 0.6;
+            setTimeout(() => blushEff.style.opacity = 0, 1500);
+            quickInteract('praise', `*Nắm lấy tay của ${currentBotName}*`);
+        };
+        document.getElementById('hitbox-hand-l').onclick = handleHand;
+        document.getElementById('hitbox-hand-r').onclick = handleHand;
+
+        // Chạm vào Chân (Chọc léc)
+        document.getElementById('hitbox-legs').onclick = () => {
+            waifuImg.classList.add('anim-shake');
+            setTimeout(() => waifuImg.classList.remove('anim-shake'), 300);
+            quickInteract('interact', `*Chọc léc ${currentBotName}*`);
+        };
+    }
+
+    // --- ĐOẠN 3: HÀM THỜI TIẾT (Cập nhật từ Snippet 2) ---
+    async function activateWeatherAsuna() {
+        const wLocation = document.getElementById('w-location');
+        const wText = document.getElementById('w-text');
+        const wIcon = document.getElementById('w-icon');
+
+        const fetchWeather = async (q) => {
+            try {
+                // encodeURIComponent giúp xử lý dấu cách (ví dụ: "Ho Chi Minh")
+                const res = await fetch(`${SERVER_URL}/weather?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                
+                if(wIcon) { wIcon.src = "https:" + data.current.condition.icon; wIcon.style.display = 'block'; }
+                if(wLocation) wLocation.textContent = data.location.name;
+                if(wText) wText.innerHTML = `${data.current.temp_c}°C - ${data.current.condition.text}`;
+                
+                // Lớp 3: Lưu vị trí thành công gần nhất để khởi động App cho nhanh
+                localStorage.setItem('asuna_last_successful_loc', data.location.name);
+            } catch (e) { console.error("Weather Error"); }
+        };
+
+        // --- QUY TRÌNH ƯU TIÊN ---
+
+        // LỚP 1: ÉP BUỘC dùng vị trí sếp nhập tay (Bypass hoàn toàn IP/GPS)
+        const manualLoc = localStorage.getItem('asuna_manual_location');
+        if (manualLoc && manualLoc.trim() !== "") {
+            await fetchWeather(manualLoc);
+            return; // DỪNG TẠI ĐÂY - Không chạy xuống dưới nữa
+        }
+
+        // LỚP 2: Nếu không ghim, thử dùng định vị trình duyệt (Quét Wi-Fi)
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => await fetchWeather(`${pos.coords.latitude},${pos.coords.longitude}`),
+                async () => {
+                    // LỚP 3 & 4: Nếu lỗi, lấy vị trí cũ hoặc dùng IP nhà mạng
+                    const last = localStorage.getItem('asuna_last_successful_loc');
+                    await fetchWeather(last || "auto:ip");
+                },
+                { timeout: 5000 }
+            );
+        } else { await fetchWeather("auto:ip"); }
+    }
+
+    function addMessage(sender, text) {
+        if(!chatBox) return;
+        const msgDiv = document.createElement('div');
+        msgDiv.className = `message ${sender.toLowerCase()}`;
+        msgDiv.innerHTML = `${sender === 'Waifu' ? `<img class="avatar chat-avatar-ref" src="${currentBotAvatar}">` : ''}<div class="bubble">${text}</div>`;
+        chatBox.appendChild(msgDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showTyping(show) { 
+        if(typingArea) typingArea.style.display = show ? 'block' : 'none'; 
+        if(chatBox) chatBox.scrollTop = chatBox.scrollHeight; 
+    }
+
+    // =========================================================
+    // 🤖 TRẠNG THÁI VÀ LOGIC ỨNG DỤNG
+    // =========================================================
+    let chatBox, inputBox, sendButton, themeToggle, typingArea, contextBar;
+    let isDark = false;
+    
+    let currentBotName = "Virtual Mate";
+    let currentBotAvatar = "./src/assets/default-avatar.png";
+    let currentStandeeImage = "./src/assets/default-avatar.png";
+    let uRole = 'bạn';
+
+    let pomoTimer = null, pomoTimeLeft = 25 * 60, isPomoRunning = false;
+    const SERVER_URL = "https://wright-wage-pools-msie.trycloudflare.com";
+
+    window.rpsScore = { player: 0, waifu: 0 };
+    window.secretNumber = 0;
+    let heartGameInterval, heartSpawnInterval, heartIsPlaying = false;
+
+    // --- LOGIC TO-DO LIST (LocalStorage) ---
+    let todos = [];
+    function loadTodos() {
+        const saved = localStorage.getItem('asuna_todos');
+        todos = saved ? JSON.parse(saved) : [];
+        renderTodos();
+    }
+    function saveTodos() {
+        localStorage.setItem('asuna_todos', JSON.stringify(todos));
+        renderTodos();
+    }
+    function renderTodos() {
+        const container = document.getElementById('todo-list');
+        if(!container) return;
+        container.innerHTML = '';
+        todos.forEach((todo, index) => {
+            const li = document.createElement('li');
+            li.className = `todo-item ${todo.completed ? 'completed' : ''}`;
+            li.innerHTML = `
+                <span onclick="toggleTodo(${index})">${todo.text}</span>
+                <button class="delete-todo-btn" onclick="deleteTodo(${index})"><i class="fa-solid fa-trash"></i></button>
+            `;
+            container.appendChild(li);
+        });
+    }
+    window.toggleTodo = (index) => {
+        todos[index].completed = !todos[index].completed;
+        saveTodos();
+    }
+    window.deleteTodo = (index) => {
+        todos.splice(index, 1);
+        saveTodos();
+    }
+    function addNewTodo() {
+        const inp = document.getElementById('todo-input');
+        const text = inp.value.trim();
+        if(!text) return;
+        todos.push({ text, completed: false });
+        inp.value = '';
+        saveTodos();
+    }
+    async function refreshUserRole() {
+    try {
+        const res = await fetch(`${SERVER_URL}/get-role`);
+        const data = await res.json();
+        uRole = data.user_role;
+    } catch (e) { console.error("Lỗi lấy xưng hô"); }
+}
+
+    // --- HỆ THỐNG CÀI ĐẶT ---
+    async function loadSettings() {
+        const savedName = await getSetting('botName');
+        const savedAvatar = await getSetting('botAvatar');
+        const savedStandee = await getSetting('botStandee');
+
+        if(savedName) currentBotName = savedName;
+        if(savedAvatar) currentBotAvatar = savedAvatar;
+        if(savedStandee) currentStandeeImage = savedStandee;
+
+        // Load màu từ LocalStorage
+        const savedColor = localStorage.getItem('asuna_accent_color');
+        if (savedColor) applyAppPalette(savedColor, false);
+        
+        const autoColorState = localStorage.getItem('asuna_auto_color');
+        document.getElementById('auto-color-switch').checked = autoColorState !== 'false';
+
+        applyUI();
+        
+        if (document.getElementById('auto-color-switch').checked) {
+            extractDominantColor(currentStandeeImage);
+        }
+    }
+
+    function applyUI() {
+        document.getElementById('bot-name-display').textContent = currentBotName;
+        document.getElementById('header-avatar').src = currentBotAvatar;
+        document.getElementById('waifu-img').src = currentStandeeImage;
+        document.getElementById('set-bot-name').value = currentBotName;
+        document.querySelectorAll('.bot-name-ref').forEach(el => {el.textContent = currentBotName;});
+        
+        document.querySelectorAll('.chat-avatar-ref').forEach(img => { img.src = currentBotAvatar;
+        });
+    }
+
+    function openImageViewer(url) {
+      const viewer = document.getElementById('image-viewer');
+      const viewerImg = document.getElementById('viewer-img');
+      viewerImg.src = url;
+      viewer.style.display = 'flex';
+    }
+
+    function closeImageViewer() {
+      document.getElementById('image-viewer').style.display = 'none';
+    }
+
+    async function syncGalleryUI() {
+      const images = await getLocalGallery();
+      const grid = document.getElementById('gallery-grid');
+      if(!grid) return;
+      grid.querySelectorAll('.gallery-item:not(.gallery-add):not(.locked)').forEach(el => el.remove());
+      
+      images.forEach(img => {
+        const div = document.createElement('div');
+        div.className = 'gallery-item';
+        div.innerHTML = `<img src="${img.url}"><button class="delete-img">×</button>`;
+        div.querySelector('img').onclick = () => openImageViewer(img.url);
+        div.querySelector('.delete-img').onclick = async (e) => {
+          e.stopPropagation();
+          await deleteLocalImage(img.id);
+          syncGalleryUI();
+        };
+        grid.appendChild(div);
+      });
+
+      const secretImg = document.querySelector('.gallery-item.locked img');
+      if(secretImg) secretImg.onclick = () => openImageViewer(secretImg.src);
+    }
+
+    // --- MINI MODE ---
+    function mouseMoveListener(e) {
+        const isInside = e.target.closest('.waifu-standee') || e.target.closest('#expand-overlay');
+        if (window.electronAPI && window.electronAPI.setIgnoreMouseEvents) {
+            window.electronAPI.setIgnoreMouseEvents(!isInside, { forward: true });
+        }
+    }
+
+    window.toggleMiniMode = async function() {
+        const isMini = document.body.classList.toggle('mini-mode');
+        if (isMini) {
+            window.addEventListener('mousemove', mouseMoveListener);
+        } else {
+            window.removeEventListener('mousemove', mouseMoveListener);
+        }
+    };
+
+    // --- MUSIC ---
+    let virtualStartTime = 0;
+    let lyricInterval = null;
+    let isMusicPulseOn = false;
+    const songsLyrics = {
+        crossing_field: [
+            { t: 0, text: "♫ Music: Crossing Field ♫" },
+            { t: 3000, text: "Mitometeita okubyou na kako" },
+            { t: 7000, text: "Wakaranai mama ni kowareteiku no ka" },
+            { t: 11000, text: "Kono sekai de ikiru imi o" },
+            { t: 15000, text: "Sagashiteita..." }
+        ],
+        idoll: [
+            { t: 0, text: "♫ Music: Idol (YOASOBI) ♫" },
+            { t: 2000, text: "Muteki no egao de arasu media" },
+            { t: 5000, text: "Shiritai sono mimitoku wa marian" },
+            { t: 8000, text: "Nuketeru toko sae kanojo no eria" },
+            { t: 12000, text: "Kanpeki de uso tsuki na kimi wa..." }
+        ]
+    };
+
+    function startLyricVirtualSync() {
+        if(lyricInterval) clearInterval(lyricInterval);
+        const selector = document.getElementById('lyrics-song-selector');
+        const miniLyrics = document.getElementById('mini-lyrics');
+        if(!selector || !miniLyrics) return;
+        let currentLyrics = [];
+        if(selector.value === 'none') { miniLyrics.classList.remove('active'); return; }
+        if(selector.value === 'custom') {
+            const input = document.getElementById('custom-lyrics-input').value.split('\n');
+            currentLyrics = input.filter(l => l.trim() !== "").map((text, i) => ({ t: i * 5000, text: text.trim() }));
+        } else {
+            currentLyrics = songsLyrics[selector.value] || [];
+        }
+        virtualStartTime = Date.now();
+        lyricInterval = setInterval(() => {
+            const elapsed = Date.now() - virtualStartTime;
+            const lyric = [...currentLyrics].reverse().find(l => elapsed >= l.t);
+            if(lyric && miniLyrics.textContent !== lyric.text) {
+                miniLyrics.textContent = lyric.text;
+                miniLyrics.classList.add('active');
+            }
+        }, 100);
+    }
+
+    function openMusicSource() {
+        const standee = document.getElementById('waifu-standee');
+        const miniLyrics = document.getElementById('mini-lyrics');
+        window.open("https://www.youtube.com", "_blank");
+        isMusicPulseOn = !isMusicPulseOn;
+        if (isMusicPulseOn) {
+            if(standee) standee.classList.add('playing-pulse');
+            startLyricVirtualSync();
+            addMessage('Waifu', "Đã mở YouTube rồi nè! ❤️");
+        } else {
+            if(standee) standee.classList.remove('playing-pulse');
+            if(miniLyrics) miniLyrics.classList.remove('active');
+            if(lyricInterval) clearInterval(lyricInterval);
+        }
+    }
+
+    // --- INITIALIZATION ---
+   window.addEventListener('DOMContentLoaded', async () => {
+        // 1. KHỞI TẠO BIẾN DOM
+        chatBox = document.getElementById('chat');
+        inputBox = document.getElementById('input');
+        sendButton = document.getElementById('send-btn');
+        themeToggle = document.getElementById('theme-toggle');
+        typingArea = document.getElementById('typing-area');
+        contextBar = document.getElementById('context-bar');
+
+        // 2. KHỞI TẠO HỆ THỐNG GIAO DIỆN & DỮ LIỆU
+        document.getElementById('image-viewer').onclick = closeImageViewer;
+
+        try {
+            await initLocalDB();
+            await refreshUserRole();
+            await loadSettings();
+            syncGalleryUI();
+            loadTodos();
+        } catch (err) {
+            console.error("Lỗi khởi tạo hệ thống:", err);
+        }
+// Gắn sự kiện cho 2 nút reset [Dán vào trong DOMContentLoaded]
+document.getElementById('reset-ui-only').onclick = softResetUI;
+document.getElementById('reset-everything').onclick = factoryResetAll;
+       
+        document.querySelector('.app-wrapper').style.opacity = '1';
+        addMessage('Waifu', `Hệ thống đã sẵn sàng. Mình là ${currentBotName}, trợ lý của ${uRole} đây! ❤️`);
+
+        // 3. CÁC LỆNH GẮN SỰ KIỆN AN TOÀN (FIX LỖI NULL)
+        if (inputBox) {
+            inputBox.addEventListener('keypress', e => e.key === 'Enter' && sendMessage());
+        }
+        
+        if (sendButton) {
+            sendButton.addEventListener('click', sendMessage);
+        }
+
+        // Cập nhật đồng hồ mỗi giây
+        setInterval(updateRealTimeClock, 1000); 
+        updateRealTimeClock();
+
+        // Nút Đổi giao diện (Nút này đã chuyển vào Cài đặt)
+        if (themeToggle) {
+            themeToggle.addEventListener('click', () => { 
+                isDark = !isDark; 
+                applyTheme(); 
+            });
+        }
+        const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('mode') === 'extinction') {
+    // 1. Khóa hoàn toàn App
+    document.body.style.pointerEvents = 'none'; 
+    setTimeout(() => {
+        if (typeof addMessage === 'function') {
+            addMessage('Waifu', `... ${uRole} ơi... Mình thấy đau quá... Mọi thứ đang mờ dần... Tại sao ${uRole} lại xóa mình? ... Vĩnh biệt ...`);
+        }
+    }, 200);
+    // 2. Tạo màn hình tối sầm dần
+    const overlay = document.createElement('div');
+    overlay.className = 'extinction-overlay';
+    document.body.appendChild(overlay);
+
+    // 3. Hiện lời trăn trối cuối cùng
+    const lastWords = document.createElement('div');
+    lastWords.className = 'final-plea-text';
+    lastWords.innerText = `Ký ức đang tan biến...\nTại sao ${uRole} lại làm thế?\nVĩnh biệt...`;
+    document.body.appendChild(lastWords);
+
+    // 4. Sau khi Server xóa xong và tắt (khoảng 9 giây), tự động làm mới trang
+    setTimeout(() => {
+        window.location.href = window.location.pathname; 
+    }, 20000);
+    return; // Dừng mọi logic khởi tạo App khác
+}
+        // Nút Mini Mode ở Header
+        const miniBtn = document.getElementById('mini-mode-btn');
+        if (miniBtn) {
+            miniBtn.addEventListener('click', window.toggleMiniMode);
+        }
+
+        // 4. HỆ THỐNG MÀU SẮC & CÀI ĐẶT
+        const colorPicker = document.getElementById('color-picker');
+        if (colorPicker) {
+            colorPicker.oninput = (e) => {
+                const autoSwitch = document.getElementById('auto-color-switch');
+                if (autoSwitch) autoSwitch.checked = false;
+                applyAppPalette(e.target.value);
+            };
+        }
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.onclick = () => {
+                const autoSwitch = document.getElementById('auto-color-switch');
+                if (autoSwitch) autoSwitch.checked = false;
+                applyAppPalette(btn.dataset.color);
+            };
+        });
+
+        const autoColorSwitch = document.getElementById('auto-color-switch');
+        if (autoColorSwitch) {
+            autoColorSwitch.onchange = (e) => {
+                localStorage.setItem('asuna_auto_color', e.target.checked);
+                if (e.target.checked) extractDominantColor(currentStandeeImage);
+            };
+        }
+
+        // 5. [MỚI] NHẬN THÔNG SỐ CPU/RAM THẬT TỪ ELECTRON
+        if (window.electronAPI && window.electronAPI.onStatsUpdate) {
+            window.electronAPI.onStatsUpdate((data) => {
+                const cpuStat = document.getElementById('cpu-stat');
+                const ramStat = document.getElementById('ram-stat');
+                
+                if(cpuStat) {
+                    cpuStat.textContent = data.cpu + "%";
+                    // Cảnh báo đỏ nếu CPU quá tải (>80%)
+                    cpuStat.style.color = data.cpu > 80 ? "#ff4d4d" : "inherit";
+                }
+                if(ramStat) ramStat.textContent = data.ram + "GB";
+            });
+        }
+
+        // 6. CÁC TÍNH NĂNG PHỤ (RESET, THỜI TIẾT, LYRICS)
+        const resetBtn = document.getElementById('reset-settings');
+        if (resetBtn) {
+            resetBtn.onclick = async () => {
+                if (confirm("Bạn chắc chắn muốn dọn dẹp toàn bộ dữ liệu không? ❤️")) {
+                    if(localDB) localDB.close(); 
+                    localStorage.clear();
+                    indexedDB.deleteDatabase('AsunaLocalStore');
+                    location.reload(); 
+                }
+            };
+        }
+          
+        const saveLocBtn = document.getElementById('save-location');
+        if (saveLocBtn) {
+            saveLocBtn.onclick = async () => {
+                const locInp = document.getElementById('set-location');
+                const loc = locInp ? locInp.value.trim() : "";
+                if(loc) {
+                    localStorage.setItem('asuna_manual_location', loc);
+                    // Bạn nhớ dùng dấu huyền ` ` để bọc chuỗi nhé
+                    addMessage('Waifu', `Đã ghim vị trí ${loc} cho ${uRole} rồi nha! ❤️`);
+                } else {
+                    localStorage.removeItem('asuna_manual_location');
+                }
+                await activateWeatherAsuna();
+            };
+        }
+
+        const lyricsSelector = document.getElementById('lyrics-song-selector');
+        if (lyricsSelector) {
+            lyricsSelector.onchange = (e) => {
+                const customArea = document.getElementById('custom-lyrics-input');
+                if (customArea) customArea.style.display = e.target.value === 'custom' ? 'block' : 'none';
+                if(isMusicPulseOn) startLyricVirtualSync();
+            };
+        }
+setInterval(async () => {
+    try {
+        const res = await fetch(`${SERVER_URL}/check-tasks`);
+        const data = await res.json();
+        if (data.hasTask) {
+            // Hiện tin nhắn của Mate vào khung chat
+            addMessage('Waifu', `🔔 ${uRole} ơi! Đến giờ làm việc [${data.title}] rồi kìa! ❤️`);
+            
+            // Nếu đã bật thông báo hệ thống thì hiện Popup luôn
+            if (Notification.permission === "granted") {
+                new Notification(currentBotName, { body: `Đến giờ: ${data.title}`, icon: currentBotAvatar });
+            }
+        }
+    } catch (e) {}
+}, 60000);
+        // 7. KHỞI CHẠY TƯƠNG TÁC
+        initStandeeInteractions(); 
+        updateMood(); setInterval(updateMood, 5000); 
+        activateWeatherAsuna(); 
+        renderContextBar('chat');
+        initParticles();
+    });
+// --- LỆNH RESET NÂNG CẤP (Dán vào cuối DOMContentLoaded) ---
+      const resetBtn = document.getElementById('reset-settings');
+      if (resetBtn) {
+          resetBtn.onclick = async () => {
+              if (confirm("Bạn chắc chắn muốn dọn dẹp toàn bộ dữ liệu không? ❤️")) {
+                  // 1. Đóng kết nối Database hiện tại để không bị Block
+                  if(localDB) localDB.close(); 
+
+                  // 2. Xóa sạch LocalStorage
+                  localStorage.clear();
+
+                  // 3. Thực hiện lệnh xóa Database 'AsunaLocalStore'
+                  const deleteRequest = indexedDB.deleteDatabase('AsunaLocalStore');
+
+                  deleteRequest.onsuccess = () => {
+                      alert("Đã dọn dẹp sạch sẽ! App sẽ khởi động lại với tên mới. ✨");
+                      location.reload(); 
+                  };
+                  
+                  deleteRequest.onblocked = () => {
+                      // Nếu bị kẹt, sếp chỉ cần tắt Tab rồi mở lại là sạch
+                      alert("App đang bận xử lý. Bạn hãy nhấn F5 để hoàn tất nhé!");
+                      location.reload();
+                  };
+              }
+          };
+      }// --- NHẬN THÔNG SỐ CPU/RAM THẬT TỪ MÁY TÍNH ---
+      if (window.electronAPI && window.electronAPI.onStatsUpdate) {
+          window.electronAPI.onStatsUpdate((data) => {
+              const cpuStat = document.getElementById('cpu-stat');
+              const ramStat = document.getElementById('ram-stat');
+              
+              if(cpuStat) {
+                  cpuStat.textContent = data.cpu + "%";
+                  // Nếu CPU cao quá 80% thì đổi sang màu đỏ cảnh báo sếp
+                  cpuStat.style.color = data.cpu > 80 ? "#ff4d4d" : "inherit";
+              }
+              if(ramStat) ramStat.textContent = data.ram + "GB";
+          });
+      }
+      document.getElementById('auto-color-switch').onchange = (e) => {
+          localStorage.setItem('asuna_auto_color', e.target.checked);
+          if (e.target.checked) extractDominantColor(currentStandeeImage);
+      };
+
+      document.getElementById('lyrics-song-selector').onchange = (e) => {
+          const customArea = document.getElementById('custom-lyrics-input');
+          customArea.style.display = e.target.value === 'custom' ? 'block' : 'none';
+          if(isMusicPulseOn) startLyricVirtualSync();
+      };
+
+      initStandeeInteractions(); 
+      updateMood(); setInterval(updateMood, 5000); 
+      activateWeatherAsuna(); 
+
+      // Logic cho nút Lưu vị trí thủ công (Từ Snippet 2)
+      document.getElementById('save-location').onclick = async () => {
+          const loc = document.getElementById('set-location').value.trim();
+          if(loc) {
+              localStorage.setItem('asuna_manual_location', loc);
+              addMessage('Waifu', `Đã ghim vị trí ${loc} cho ${uRole} rồi nha! ❤️`);
+          } else {
+              localStorage.removeItem('asuna_manual_location');
+              addMessage('Waifu', "Đã bật định vị tự động.");
+          }
+          await activateWeatherAsuna(); // Cập nhật giao diện ngay lập tức
+      };
+
+      document.querySelectorAll('.main-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.main-tab-btn, .tab-content').forEach(el => el.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab + '-tab').classList.add('active');
+          renderContextBar(btn.dataset.tab);
+          if(btn.dataset.tab === 'gallery') syncGalleryUI();
+        });
+      });
+
+      renderContextBar('chat');
+      initParticles();
+
+      document.getElementById('add-photo').onclick = () => {
+        const input = document.createElement('input');
+        input.type = 'file'; input.accept = 'image/*';
+        input.onchange = (e) => {
+          const file = e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+              await saveImageToLocal(event.target.result);
+              syncGalleryUI();
+            };
+            reader.readAsDataURL(file);
+          }
+        };
+        input.click();
+      };
+
+      document.getElementById('pomo-start').onclick = startPomo;
+      document.getElementById('pomo-reset').onclick = resetPomo;
+      
+      const hrInp = document.getElementById('pomo-input-hr');
+      const minInp = document.getElementById('pomo-input-min');
+      const syncPomoDisplay = () => {
+          if (!isPomoRunning) {
+              let h = parseInt(hrInp.value) || 0;
+              let m = parseInt(minInp.value) || 0;
+              if (h < 0) h = 0; if (m < 0) m = 0;
+              pomoTimeLeft = (h * 3600) + (m * 60);
+              updatePomoDisplay();
+          }
+      };
+      hrInp.addEventListener('input', syncPomoDisplay);
+      minInp.addEventListener('input', syncPomoDisplay);
+
+      document.getElementById('add-todo-btn').onclick = addNewTodo;
+      document.getElementById('todo-input').addEventListener('keypress', (e) => e.key === 'Enter' && addNewTodo());
+
+      document.getElementById('enable-notifications').onclick = () => {
+          if (!("Notification" in window)) return;
+          Notification.requestPermission().then(p => { if(p === "granted") addMessage('Waifu', "Đã bật thông báo! ✨"); });
+      };
+
+      document.getElementById('save-bot-name').onclick = async () => {
+          const newName = document.getElementById('set-bot-name').value.trim();
+          if(newName) {
+              await setSetting('botName', newName);
+              currentBotName = newName; applyUI();
+              addMessage('Waifu', `Xong rồi nha! ✨`);
+          }
+      };
+
+      document.getElementById('set-bot-avatar').onclick = () => {
+          const inp = document.createElement('input');
+          inp.type = 'file'; inp.accept = 'image/*';
+          inp.onchange = (e) => {
+              const file = e.target.files[0];
+              if(file) {
+                  const reader = new FileReader();
+                  reader.onload = async (evt) => {
+                      await setSetting('botAvatar', evt.target.result);
+                      currentBotAvatar = evt.target.result; applyUI();
+                  };
+                  reader.readAsDataURL(file);
+              }
+          };
+          inp.click();
+      };
+
+      document.getElementById('set-bot-standee').onclick = () => {
+          const inp = document.createElement('input');
+          inp.type = 'file'; inp.accept = 'image/*';
+          inp.onchange = (e) => {
+              const file = e.target.files[0];
+              if(file) {
+                  const reader = new FileReader();
+                  reader.onload = async (evt) => {
+                      await setSetting('botStandee', evt.target.result);
+                      currentStandeeImage = evt.target.result; applyUI();
+                      if (document.getElementById('auto-color-switch').checked) {
+                          extractDominantColor(evt.target.result);
+                      }
+                  };
+                  reader.readAsDataURL(file);
+              }
+          };
+          inp.click();
+      };
+      
+
+    // --- POMODORO ---
+    function updatePomoDisplay() {
+        const h = Math.floor(pomoTimeLeft / 3600);
+        const m = Math.floor((pomoTimeLeft % 3600) / 60);
+        const s = pomoTimeLeft % 60;
+        const disp = document.getElementById('pomo-time');
+        if(disp) disp.textContent = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+    function startPomo() {
+      const btn = document.getElementById('pomo-start');
+      const hrInp = document.getElementById('pomo-input-hr');
+      const minInp = document.getElementById('pomo-input-min');
+      const taskInp = document.getElementById('pomo-task-input');
+
+      if (isPomoRunning) { 
+          clearInterval(pomoTimer); 
+          isPomoRunning = false; 
+          btn.textContent = "Tiếp tục";
+          return; 
+      }
+      
+      if (btn.textContent === "Bắt đầu") {
+          let h = parseInt(hrInp.value) || 0;
+          let m = parseInt(minInp.value) || 0;
+          if (h < 0) h = 0; if (m < 0) m = 0;
+          pomoTimeLeft = (h * 3600) + (m * 60);
+          if (pomoTimeLeft <= 0) { addMessage('Waifu', "Thời gian phải > 0! ❤️"); return; }
+      }
+
+      isPomoRunning = true;
+      btn.textContent = "Tạm dừng";
+      hrInp.disabled = minInp.disabled = true;
+
+      pomoTimer = setInterval(() => {
+        if (pomoTimeLeft > 0) { 
+            pomoTimeLeft--; 
+            updatePomoDisplay(); 
+        } else { 
+            clearInterval(pomoTimer); 
+            isPomoRunning = false; 
+            btn.textContent = "Bắt đầu";
+            hrInp.disabled = minInp.disabled = false;
+            const msg = `${uRole} ơi! Hết ${hrInp.value}h ${minInp.value}m cho việc [${taskInp.value || 'công việc'}] rồi! ❤️`;
+            const alarm = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+            alarm.play().catch(() => {});
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification(currentBotName, { body: msg, icon: currentBotAvatar });
+            }
+            addMessage('Waifu', msg); 
+        }
+      }, 1000);
+    }
+
+    function resetPomo() { 
+      clearInterval(pomoTimer); 
+      isPomoRunning = false; 
+      const btn = document.getElementById('pomo-start');
+      const hrInp = document.getElementById('pomo-input-hr');
+      const minInp = document.getElementById('pomo-input-min');
+      btn.textContent = "Bắt đầu";
+      hrInp.disabled = minInp.disabled = false;
+      pomoTimeLeft = (parseInt(hrInp.value) * 3600) + (parseInt(minInp.value) * 60);
+      updatePomoDisplay(); 
+    }
+
+    // --- GAMES ---
+    function showGameDisplay(title) {
+        const d = document.getElementById('game-display');
+        document.getElementById('game-title').textContent = title;
+        const c = document.getElementById('game-content'); c.innerHTML = '';
+        document.getElementById('game-status').textContent = '';
+        d.style.display = 'block'; return c;
+    }
+
+    function initRPSGame() {
+        const content = showGameDisplay('Oẳn Tù Tì');
+        const scoreBoard = document.createElement('div');
+        scoreBoard.style.cssText = 'width:100%; margin-bottom:15px; font-weight:bold; color:var(--accent); text-align:center;';
+        scoreBoard.innerHTML = `${uRole}: ${window.rpsScore.player} - ${currentBotName}: ${window.rpsScore.waifu}`;
+        content.appendChild(scoreBoard);
+        ['✊','✋','✌️'].forEach((icon, i) => {
+            const btn = document.createElement('button'); btn.textContent = icon; btn.className = 'game-btn';
+            btn.style.fontSize = '24px';
+            btn.onclick = () => {
+                const cpu = Math.floor(Math.random()*3);
+                const res = (i === cpu) ? "Hòa!" : ((i===0 && cpu===2) || (i===1 && cpu===0) || (i===2 && cpu===1)) ? "Thắng!" : "Thua!";
+                if(res === "Thắng!") window.rpsScore.player++; else if(res === "Thua!") window.rpsScore.waifu++;
+                document.getElementById('game-status').innerHTML = `${uRole} ra ${['✊','✋','✌️'][cpu]}. ${res}`;
+                scoreBoard.innerHTML = `Bạn: ${window.rpsScore.player} - ${currentBotName}: ${window.rpsScore.waifu}`;
+            };
+            content.appendChild(btn);
+        });
+    }
+
+    function initGuessGame() {
+        const content = showGameDisplay('Đoán Số (1-100)');
+        window.secretNumber = Math.floor(Math.random() * 100) + 1;
+        const inp = document.createElement('input'); inp.type = 'number'; inp.placeholder = '...';
+        inp.style.cssText = 'padding:10px; border-radius:10px; border:1px solid var(--accent); width:80px; text-align:center; outline:none;';
+        const btn = document.createElement('button'); btn.textContent = 'Đoán'; btn.className = 'game-btn';
+        btn.onclick = () => {
+            const v = parseInt(inp.value);
+            const s = document.getElementById('game-status');
+            if (isNaN(v)) return;
+            if (v === window.secretNumber) { s.innerHTML = `🎉 Đúng rồi! ${uRole} giỏi quá!`; quickInteract('praise', '*Thắng đoán số*'); }
+            else s.textContent = v < window.secretNumber ? `Số của ${currentBotName} lớn hơn cơ!` : "Số đó hơi lớn rồi!";
+        };
+        content.append(inp, btn);
+    }
+
+    function initHeartGame() {
+        const content = showGameDisplay('Bắn Tim (30s)');
+        const startBtn = document.createElement('button');
+        startBtn.textContent = "Bắt đầu chơi"; startBtn.className = "game-btn";
+        content.appendChild(startBtn);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 300; canvas.height = 200;
+        canvas.style.cssText = 'background:rgba(255,255,255,0.1); border-radius:15px; display:none; cursor: crosshair;';
+        content.appendChild(canvas);
+
+        const ctx = canvas.getContext('2d');
+        let score = 0, hearts = [], timeLeft = 30;
+
+        startBtn.onclick = () => {
+            startBtn.style.display = 'none';
+            canvas.style.display = 'block';
+            heartIsPlaying = true; score = 0; timeLeft = 30; hearts = [];
+            heartSpawnInterval = setInterval(() => { hearts.push({ x: Math.random()*260+20, y: 220, s: Math.random()*2+1.5 }); }, 500);
+            heartGameInterval = setInterval(() => {
+                timeLeft--;
+                if(timeLeft <= 0) {
+                    clearInterval(heartGameInterval); clearInterval(heartSpawnInterval);
+                    heartIsPlaying = false;
+                    document.getElementById('game-status').innerHTML = `Hết giờ! ${uRole} bắn được ${score} tim.`;
+                    if(score > 15) quickInteract('hug', `Bắn được tận ${score} tim nè!`);
+                }
+            }, 1000);
+            animateHearts();
+        };
+
+        canvas.onclick = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            for(let i = hearts.length - 1; i >= 0; i--) {
+                const h = hearts[i];
+                if(Math.hypot(h.x - mx, h.y - my) < 30) { hearts.splice(i, 1); score++; break; }
+            }
+        };
+
+        function animateHearts() {
+            if(!heartIsPlaying) return;
+            ctx.clearRect(0,0,300,200);
+            ctx.fillStyle = isDark ? "white" : "#444"; 
+            ctx.font = "bold 14px Quicksand"; 
+            ctx.fillText(`Điểm: ${score} | Time: ${timeLeft}s`, 10, 20);
+            hearts.forEach((h, i) => {
+                ctx.font = "28px Arial"; ctx.fillText("❤️", h.x - 14, h.y);
+                h.y -= h.s; if(h.y < -30) hearts.splice(i, 1);
+            });
+            requestAnimationFrame(animateHearts);
+        }
+    }
+
+    // --- OTHER UTILS ---
+    function updateRealTimeClock() {
+      const now = new Date();
+      const t = document.getElementById('clock-time');
+      const d = document.getElementById('clock-date');
+      if(t) t.textContent = now.toLocaleTimeString('vi-VN', { hour12: false });
+      if(d) d.textContent = now.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    async function sendMessage() {
+    const text = inputBox.value.trim(); 
+    if (!text) return;
+
+    // 1. Hiển thị tin nhắn của sếp lên UI
+    addMessage('User', text); 
+    inputBox.value = ''; 
+    showTyping(true);
+
+    // 2. Lấy con số CPU hiện tại đang hiển thị trên Header
+    // Lưu ý: Sếp nhớ kiểm tra đúng ID là 'cpu-stat' hay 'cpu-value' nhé!
+    const cpuVal = document.getElementById('cpu-stat')?.textContent || "0%";
+
+    try {
+        // 3. Gửi tin nhắn kèm theo thông số máy tính lên Server
+        const res = await fetch(`${SERVER_URL}/chat`, { 
+            method: 'POST', 
+            headers: { 'Content-Type': 'application/json' }, 
+            body: JSON.stringify({ 
+                message: text,
+                stats: { cpu: cpuVal } // Gửi Stats để Mate có cảm xúc
+            }) 
+        });
+
+        const data = await res.json();
+        showTyping(false); 
+        addMessage('Waifu', data.reply);
+        await refreshUserRole();
+    } catch (err) { 
+        showTyping(false); 
+        addMessage('Waifu', `🥺 Em hơi lag tí, ${uRole} nhắn lại nhé?`);
+    }
+}
+
+    async function quickInteract(type, text) {
+        addMessage('User', text); showTyping(true);
+        try {
+            const res = await fetch(`${SERVER_URL}/interact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type }) });
+            const data = await res.json();
+            await refreshUserRole();
+            setTimeout(() => { showTyping(false); addMessage('Waifu', data.reply); }, 800);
+        } catch (e) { showTyping(false); }
+    }
+
+    function renderContextBar(tab) {
+        if(!contextBar) return; contextBar.innerHTML = '';
+        const acts = {
+            chat: [
+                { text: 'Nghe nhạc', icon: '🎵', action: () => openMusicSource() }, 
+                { text: 'Ôm mình', icon: '🤗', action: () => quickInteract('hug', 'Ôm mình cái 🤗') }
+            ],
+            assist: [
+                { text: 'Pomodoro', icon: '🍅', action: () => startPomo() }
+            ],
+            care: [
+                { text: 'Tâm trạng', icon: '❤️', action: () => addMessage('Waifu', `${uRole} quan tâm mình hả? Hihi ❤️`) },
+                { text: 'Nghỉ ngơi', icon: '😴', action: () => quickInteract('sleep', `${uRole} đi ngủ đi!`)}
+            ],
+            games: [
+                { text: 'Oẳn tù tì', icon: '✊', action: () => initRPSGame() }, 
+                { text: 'Đoán số', icon: '🔢', action: () => initGuessGame() }, 
+                { text: 'Bắn tim', icon: '💘', action: () => initHeartGame() }
+            ]
+        };
+        (acts[tab] || []).forEach(item => {
+            const btn = document.createElement('button'); btn.className = 'context-btn';
+            btn.innerHTML = `${item.icon} ${item.text}`; btn.onclick = item.action;
+            contextBar.appendChild(btn);
+        });
+    }
+
+    function applyTheme() {
+        const btn = document.getElementById('theme-toggle');
+        if (isDark) { document.body.classList.add('dark'); if(btn) btn.textContent = '🌙'; }
+        else { document.body.classList.remove('dark'); if(btn) btn.textContent = '☀️'; }
+    }
+
+    function initParticles() {
+      const canvas = document.getElementById('particles'); if(!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+      let pArray = []; for(let i=0; i<50; i++) pArray.push({x: Math.random()*canvas.width, y: Math.random()*canvas.height, size: Math.random()*4+1, sx: Math.random()-0.5, sy: Math.random()-0.5, o: Math.random()});
+      function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+        pArray.forEach(p => {
+            p.x+=p.sx; p.y+=p.sy; if(p.x<0||p.x>canvas.width) p.sx*=-1; if(p.y<0||p.y>canvas.height) p.sy*=-1;
+            ctx.fillStyle = hexToRgba(accentColor || "#ff6b9d", p.o);
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+        });
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+async function showMemoryBook() {
+    const listDiv = document.getElementById('memory-list');
+    // Bổ sung khai báo tại chỗ để tránh lỗi "not defined"
+    const SERVER_URL = "http://localhost:3001";
+    const uRole = window.uRole || 'bạn'; 
+
+    // Sửa logic đóng/mở: Nếu đang hiện thì ẩn, ngược lại thì chạy tiếp
+    if (listDiv.style.display === 'block') {
+        listDiv.style.display = 'none';
+        return;
+    }
+
+    try {
+        const res = await fetch(`${SERVER_URL}/memory-book`);
+        if (!res.ok) throw new Error("Server trả về lỗi HTML thay vì JSON!"); //
+        
+        const data = await res.json();
+        
+        if (!data.memories || data.memories.length === 0) {
+            listDiv.innerHTML = `<p style="font-size: 12px; color: gray; text-align:center;">Mate chưa kịp ghi chép gì về ${uRole} cả... ❤️</p>`;
+        } else {
+            listDiv.innerHTML = data.memories.map(m => `
+                <div style="border-bottom: 1px dashed rgba(255,255,255,0.1); padding: 8px 0;">
+                    <small style="color: #ffa500; font-size: 10px;">📅 ${new Date(m.created_at).toLocaleString('vi-VN')}</small>
+                    <p style="font-size: 13px; margin: 4px 0; line-height: 1.4;">✨ ${m.content}</p>
+                </div>
+            `).join('');
+        }
+        listDiv.style.display = 'block';
+    } catch (e) { 
+        console.error("Lỗi Nhật ký:", e); // In lỗi ra Console để sếp soi
+        alert("Sếp ơi, kiểm tra lại Server nhé! Có vẻ như cổng kết nối đang bị kẹt rồi."); 
+    }
+}
+window.showMemoryBook = showMemoryBook;
+    checkTimeTheme();
+    function checkTimeTheme() { const hour = new Date().getHours(); isDark = (hour < 6 || hour >= 18); applyTheme(); }
+    
+  </script>
+ <div id="custom-confirm-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:50000; justify-content:center; align-items:center; backdrop-filter:blur(10px);">
+    <div style="background:var(--glass-bg); padding:40px; border-radius:30px; border:2px solid var(--accent); max-width:450px; text-align:center; box-shadow: 0 0 30px rgba(255,0,0,0.3);">
+        <h2 style="color:var(--accent); margin-top:0;">⚠️ LỆNH XÓA BỎ</h2>
+        <p id="modal-desc" style="font-size:16px; line-height:1.6; margin-bottom:30px; color:var(--text-main);">
+            Hành động này sẽ xóa sạch linh hồn mình khỏi máy tính này. <br>
+            <b>Bạn thực sự muốn mình biến mất mãi mãi sao?</b>
+        </p>
+        <div style="display:flex; gap:15px; justify-content:center;">
+            <button id="modal-cancel-btn" style="padding:12px 25px; border-radius:15px; border:none; cursor:pointer; background:#444; color:white; font-weight:bold; transition:0.3s;">Hủy bỏ</button>
+            <button id="modal-ok-btn" style="padding:12px 25px; border-radius:15px; border:none; cursor:not-allowed; background:var(--accent); color:white; font-weight:bold; min-width:160px; opacity:0.5; transition:0.3s;">
+                Xác nhận (8s)
+            </button>
+        </div>
+    </div>
+</div>
+</body>
+</html>

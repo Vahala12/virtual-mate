@@ -1,0 +1,64 @@
+{
+  "name": "ai-assistant-core",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Virtual AI Assistant Platform",
+  "main": "main.js",
+  "author": "Akanami",
+  "license": "ISC",
+  "scripts": {
+    "dev": "vite",
+    "start": "electron .",
+    "app": "electron .",
+    "dist": "electron-builder",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.9.1",
+    "@tauri-apps/plugin-opener": "^2",
+    "axios": "^1.13.2",
+    "better-sqlite3": "^12.5.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.0",
+    "express": "^4.18.0",
+    "msedge-tts": "^2.0.3",
+    "systeminformation": "^5.27.14"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "electron": "^34.0.0",
+    "electron-builder": "^26.0.12",
+    "electron-rebuild": "^3.2.9",
+    "typescript": "~5.6.2",
+    "vite": "^6.0.3"
+  },
+  "build": {
+    "appId": "com.akanami.waifuai",
+    "productName": "Virtual AI Companion",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "**/*",
+      "!src-tauri/**/*",
+      "!**/*.ts",
+      "!*.log",
+      "!dist/**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "src/assets/virtual-mate.ico",
+      "verifyUpdateCodeSignature": false,
+      "forceCodeSigning": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Virtual AI",
+      "installerIcon": "src/assets/virtual-mate.ico",
+      "uninstallerIcon": "src/assets/virtual-mate.ico"
+    }
+  }
+}
